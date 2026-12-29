@@ -114,11 +114,19 @@ func formatHint(text string, matches []Match) string {
 	return "偵測到疑似未切換注音輸入法：" + strings.Join(snippets, "；") + "（保留原文，僅供語意判讀）"
 }
 
+var version = "dev"
+
 func main() {
+	showVersion := flag.Bool("version", false, "Print version and exit")
 	hookMode := flag.Bool("hook", false, "Read Claude Code UserPromptSubmit JSON from stdin and emit additionalContext if matched")
 	jsonMode := flag.Bool("json", false, "Emit matches as JSON array")
 	minConf := flag.Float64("min-conf", 0.70, "Minimum confidence threshold (0.0 - 1.0)")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
 
 	inputBytes, err := io.ReadAll(os.Stdin)
 	if err != nil {

@@ -1,93 +1,80 @@
-# bopomofo-fix
+<h1 align="center">bopomofo-fix</h1>
 
-[English](README.md) | [繁體中文](README.zh-TW.md)
+<p align="center"><b>忘記切輸入法打出來的英文亂碼，轉回看得懂的注音提示。</b></p>
 
-A lightweight, zero-dependency, cross-platform Go CLI and AI hook that detects
-accidental **Daqian Bopomofo (Zhuyin)** text typed while the keyboard was left
-in English mode (for example, `su3cl3` → `ㄋㄧˇㄏㄠˇ`), and emits a
-**non-destructive** hint while preserving the original input.
+<p align="center"><a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a> <img alt="Go 1.24 or later" src="https://img.shields.io/badge/Go-1.24%2B-00add8"> <img alt="macOS Linux Windows" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-black"> <a href="https://github.com/operonlab/bopomofo-fix/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/operonlab/bopomofo-fix"></a></p>
 
-## Why
+忘記把鍵盤切回注音時，送出去的文字會變成 `fu/3jp4 vu04y94 ru32u03`。`bopomofo-fix` 是一支零外部依賴、跨平台的 Go 小工具：它用大千鍵位規則偵測這類字串，**不改動原文**，只在命中片段後面補一段括號注音提示（`（疑為注音：…）`），讓 AI 或人直接看懂發音。
 
-When typing Traditional Chinese with a Bopomofo keyboard layout, forgetting to
-switch input methods produces ASCII strings like `fu/3jp4 vu04y94 ru32u03`.
+## 為什麼需要它
 
-- **Strong frontier models** can often decode these slowly by reasoning over
-  the keyboard layout; attaching the exact Zhuyin reading saves decoding effort
-  and avoids misreads on short words or proper nouns.
-- **Smaller / local models** often ignore or fail to decode raw keyboard-layout
-  ASCII entirely unless the Zhuyin reading is supplied alongside the original
-  text.
-- **Non-destructive by design**: the original text is never rewritten. When
-  used as a Claude Code `UserPromptSubmit` hook, it appends a compact inline
-  context snippet (`…su3cl3（疑為注音：ㄋㄧˇㄏㄠˇ）…`) so even an occasional false
-  positive never breaks code, paths, or commands.
+- **保留原文，只補提示。** 永遠不覆蓋使用者輸入；就算偶爾碰到形似注音的短代號，也不會弄壞程式碼、指令或路徑。
+- **對小模型特別有感。** 強模型（如 Claude Opus / Sonnet）通常能靠心算猜出常見整句，但小模型（如 Haiku 或本地 LLM）很容易直接忽略或讀不懂原始英文亂碼。
+- **單一執行檔、零依賴。** 只用 Go 標準函式庫，原生編譯 macOS / Linux / Windows，適合作為 CLI 或 AI Hook 執行檔。
 
-## Features
+## 安裝
 
-- **Zero external dependencies** — pure Go standard library.
-- **Cross-platform** — compiles natively for macOS, Linux, and Windows.
-- **Daqian layout phonology checks** — validates full syllable structure
-  (`initial → medial → final → tone`) and basic Mandarin combination rules.
-- **False-positive guards** — masks fenced code blocks, inline code, and URLs;
-  skips paths, hex hashes, version strings, file extensions/domains, ALL-CAPS
-  acronyms, camelCase identifiers, common English/dev tokens, and ambiguous
-  single-syllable alphanumeric codes (e.g., `x86`, `ai3`, `p3`, `do3`, `go4`,
-  `to4`) unless they carry strong Daqian markers (punctuation finals or digit
-  initials like `g/4`).
-- **Inline context-window hints** — trims long prompts to ±10 runes around each
-  match with UTF-8-safe slicing to keep hook context compact.
-- **Three modes** — plain text CLI, `--json` output, and `--hook` mode for
-  Claude Code `UserPromptSubmit`.
+### Homebrew（macOS / Linux）
 
-## Install
+```sh
+brew install operonlab/tap/bopomofo-fix
+```
 
-```bash
+### Go
+
+```sh
 go install github.com/operonlab/bopomofo-fix@latest
 ```
 
-Or build from source:
+### 從原始碼建置
 
-```bash
+需要 Go 1.24+：
+
+```sh
 git clone https://github.com/operonlab/bopomofo-fix.git
 cd bopomofo-fix
 go build -o bopomofo-fix .
 ```
 
-Cross-compile examples:
+## 快速開始
 
-```bash
-GOOS=linux GOARCH=amd64 go build -o bopomofo-fix-linux-amd64 .
-GOOS=windows GOARCH=amd64 go build -o bopomofo-fix.exe .
-```
-
-## Usage
-
-### Plain CLI
-
-```bash
+```sh
+# 一般文字
 echo "幫我看一下 su3cl3 這個 1; ji3" | bopomofo-fix
 # su3cl3 -> ㄋㄧˇㄏㄠˇ (conf=0.90, syl=2)
 # 1; ji3 -> ㄅㄤㄨㄛˇ (conf=1.00, syl=2)
-```
 
-### JSON mode
-
-```bash
+# JSON 輸出（start / end 為 UTF-8 byte offset）
 echo "su3cl3 dk3u3" | bopomofo-fix --json
 # [{"original":"su3cl3 dk3u3","zhuyin":"ㄋㄧˇㄏㄠˇㄎㄜˇㄧˇ","syllables":4,"confidence":1,"start":0,"end":12}]
-```
 
-### Claude Code `UserPromptSubmit` hook mode
-
-```bash
+# Hook 模式（stdin 讀 JSON，命中才吐出 additionalContext）
 echo '{"prompt":"幫我修一下 ji3ul4 謝謝"}' | bopomofo-fix --hook
 # {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"偵測到疑似未切換注音輸入法：「幫我修一下 ji3ul4（疑為注音：ㄨㄛˇㄧㄠˋ） 謝謝」（保留原文，僅供語意判讀）"}}
 ```
 
-When nothing matches, `--hook` exits `0` with empty stdout.
+沒有命中時，`--hook` 會以結束碼 `0` 靜默退出，不輸出任何雜訊。
 
-Add to your Claude Code `settings.json`:
+| 參數 | 預設值 | 用途 |
+|---|---|---|
+| `--hook` | `false` | 讀取 `UserPromptSubmit` JSON，命中時輸出 `additionalContext` |
+| `--json` | `false` | 以 JSON 陣列輸出所有命中結果 |
+| `--min-conf` | `0.70` | 信心分數門檻（`0.0`–`1.0`） |
+| `--version` | `false` | 顯示版本號 |
+
+## 接進 AI CLI 的 Hook
+
+各家 AI CLI 的 Hook 設定位置和 JSON 格式不同。這裡列出目前建議的接法：
+
+| CLI / 工具 | 接法 | 狀態 |
+|---|---|---|
+| **Claude Code** | 在 `~/.claude/settings.json` 的 `hooks.UserPromptSubmit` 呼叫 `bopomofo-fix --hook` | ✅ 實測 |
+| **[hook-observatory](https://github.com/operonlab/hook-observatory)** | 已內建為 `bopomofo_fix` 模組，可在 `config.yaml` 熱拔插開關 | ✅ 實測 |
+| **其他支援 stdin/stdout JSON 的 CLI** | 在送出 prompt 前呼叫 `bopomofo-fix --json`，依該工具的格式附加上下文 | 🧪 自行轉接 |
+
+### Claude Code 設定範例
+
+將以下段落合併進 `~/.claude/settings.json`（路徑請換成實際安裝位置，例如 `which bopomofo-fix` 的輸出）：
 
 ```json
 {
@@ -97,7 +84,7 @@ Add to your Claude Code `settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": "/path/to/bopomofo-fix --hook",
+            "command": "bopomofo-fix --hook",
             "timeout": 5
           }
         ]
@@ -107,67 +94,58 @@ Add to your Claude Code `settings.json`:
 }
 ```
 
-> On macOS, when deploying a compiled binary to a live hook path, perform a
-> staged install with ad-hoc codesign (`codesign --force --sign - --identifier
-> operonlab.bopomofo-fix`) and atomic `mv` to avoid Gatekeeper SIGKILL.
+> **macOS 提示**：若自行編譯覆蓋 live hook 執行檔，建議先複製到 `.new`、做 ad-hoc 簽章（`codesign --force --sign - --identifier operonlab.bopomofo-fix`），再原子 `mv` 替換，避免 Gatekeeper 攔截。
 
-### Flags
+## 偵測與防誤判
 
-| Flag | Default | Description |
-|---|---|---|
-| `--hook` | `false` | Read Claude Code `UserPromptSubmit` JSON from stdin and emit `additionalContext` on match |
-| `--json` | `false` | Emit matches as a JSON array (`start`/`end` are UTF-8 byte offsets) |
-| `--min-conf` | `0.70` | Minimum confidence threshold (`0.0`–`1.0`) |
+| 關卡 | 做法 |
+|---|---|
+| 忽略區間 | 跳過 fenced code block、行內 `` `code` ``、URL |
+| 詞元預濾 | 跳過純數字、hex hash、版本號、路徑、常見副檔名／網域、全大寫縮寫、駝峰命名與常見英文／開發短詞（含 `to`、`in`、`on`、`s3`、`v2` 等） |
+| 大千音韻驗證 | 整串必須能完整切成合法的「聲母 → 介音 → 韻母 → 聲調（空白 / `3` / `4` / `6` / `7`）」 |
+| 單音節收緊 | 單音節英數代號（如 `x86`、`ai3`、`p3`、`go4`）會扣分，除非含明確大千特徵（標點韻母或數字聲母，如 `g/4`） |
+| 視窗截短 | 長句只擷取命中詞前後各 10 個字元（UTF-8 安全切片），避免重複貼整段 prompt |
 
-## A/B Test Results (Real `claude -p` Smoke Runs)
+## A/B 實測結果
 
-Isolated A/B comparisons run with `claude -p --no-session-persistence --tools "" --setting-sources ""` (no tool calls, no memory recall, raw input vs. raw input + `bopomofo-fix` inline hint):
+以隔離條件 `claude -p --no-session-persistence --tools "" --setting-sources ""`（停用工具與記憶召回，比較純原句 vs. 原句＋內聯括號提示）進行小樣本實測：
 
-### Strong model (Claude default)
+### Claude 預設模型
 
-| Intended text | Input | OFF (raw only) | ON (raw + inline hint) |
+| 目標句 | 原始輸入 | 無提示 | 有提示 |
 |---|---|---|---|
-| 請問現在幾點 | `fu/3jp4 vu04y94 ru32u03` | Correct (3.9s) | Correct (3.9s) |
-| 我忘記切輸入法了 | `ji3 j;4ru4 fu,4 gj bj4z83xk7` | Correct (4.1s) | Correct (2.6s) |
-| 幫我查一下明天的行程表 | `1; ji3 t86 u vu84 au/6wu0 2k7 vu/6t/61ul3` | Correct (3.4s) | Correct (2.6s) |
+| 請問現在幾點 | `fu/3jp4 vu04y94 ru32u03` | 答對（3.9s） | 答對（3.9s） |
+| 我忘記切輸入法了 | `ji3 j;4ru4 fu,4 gj bj4z83xk7` | 答對（4.1s） | 答對（2.6s） |
+| 幫我查一下明天的行程表 | `1; ji3 t86 u vu84 au/6wu0 2k7 vu/6t/61ul3` | 答對（3.4s） | 答對（2.6s） |
 
-**Takeaway:** A strong model already decoded 3/3 common phrases without the hint; the hint mainly saved ~0.8–1.5s of keyboard-layout reasoning.
+### Claude Haiku
 
-### Smaller model (Claude Haiku)
-
-| Intended text | Input | OFF (raw only) | ON (raw + inline hint) |
+| 目標句 | 原始輸入 | 無提示 | 有提示 |
 |---|---|---|---|
-| 請問現在幾點 | `fu/3jp4 vu04y94 ru32u03` | Correct (6.5s) | Correct (4.8s) |
-| 我忘記切輸入法了 | `ji3 j;4ru4 fu,4 gj bj4z83xk7` | Missed (4.2s) | Decoded (6.2s) |
-| 幫我查一下明天的行程表 | `1; ji3 t86 u vu84 au/6wu0 2k7 vu/6t/61ul3` | Missed (4.6s) | Correct (7.7s) |
-| 測試環境 | `hk4g4 cj06ru/4` | Missed (2.8s) | Correct (5.8s) |
+| 請問現在幾點 | `fu/3jp4 vu04y94 ru32u03` | 答對（6.5s） | 答對（4.8s） |
+| 我忘記切輸入法了 | `ji3 j;4ru4 fu,4 gj bj4z83xk7` | 沒解碼（4.2s） | 解讀成功（6.2s） |
+| 幫我查一下明天的行程表 | `1; ji3 t86 u vu84 au/6wu0 2k7 vu/6t/61ul3` | 沒解碼（4.6s） | 答對（7.7s） |
+| 測試環境 | `hk4g4 cj06ru/4` | 沒解碼（2.8s） | 答對（5.8s） |
 
-**Takeaway:** **4/4 with hint vs. 1/4 without.** On Haiku, the inline Zhuyin hint turned ignored/unparsed strings into accurate responses.
+- **強模型**：3/3 自己就讀得懂，提示主要省下約 0.8–1.5 秒的解碼時間。
+- **Haiku**：**有提示 4/4，無提示 1/4。**
 
-> **Notes on methodology:** This is a small smoke A/B (3–4 phrases per model), not a large-scale benchmark. In the Haiku run, both ON and OFF replies mentioned being unable to execute an accompanying test script (residual context from the test runner environment); both groups shared the exact same condition. In sentence 3 (`1; ji3 t86 u vu84 au/6wu0 2k7 vu/6t/61ul3`), the hint captured the prefix up to `2k7` and truncated/missed the trailing `vu/6t/61ul3` segment, yet the model still reconstructed the full sentence correctly.
+> **限制註記**：這是小樣本 smoke 測試（每組 3–4 句），不是大規模基準測試。Haiku 那輪的兩組回覆皆出現環境殘留提示（提及無法執行測試腳本），兩組在完全相同條件下對照。第 3 句的提示僅涵蓋到 `2k7`，漏掉後段 `vu/6t/61ul3`，模型仍據前半提示還原整句。
 
-## Complementary Tool
+## 限制與互補工具
 
-- `bopomofo-fix` recovers **keyboard-layout typing slips** (English keys typed
-  under a Bopomofo layout).
-- For **ASR / homophone proper-noun correction** (phoneme-level similarity),
-  pair it with a dedicated phonetic substitution engine such as
-  [phonofix](https://github.com/JonesHong/phonofix).
+- 目前僅支援**大千（標準）**注音鍵盤配置。
+- 一聲沒打空白直接緊接下一個音節時，可能切分不出來。
+- 只輸出注音符號，不自行猜中文字；同音選字交給 AI 或人類依上下文判讀。
+- 語音辨識（ASR）的同音錯字與專有名詞修正，可搭配音素層級引擎 [phonofix](https://github.com/JonesHong/phonofix)。
 
-## Limitations
+## 開發
 
-- Currently supports the **Daqian (standard)** Taiwanese Bopomofo layout only.
-- First-tone syllables typed *without* a trailing space immediately before
-  another syllable may not be segmented cleanly.
-- Outputs Zhuyin symbols rather than guessing Han characters; downstream AI or
-  human readers resolve homophones using context.
-
-## Development
-
-```bash
+```sh
 go test -v ./...
+go vet ./...
 ```
 
-## License
+## 授權
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)
