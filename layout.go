@@ -161,6 +161,10 @@ func isValidPhonology(ini, med, fin byte) bool {
 	if ini == 'z' && med == 'u' {
 		return false
 	}
+	// Labials (ㄅㄆㄇㄈ) never take medial ㄨ together with another final (e.g. no ㄅㄨㄤ).
+	if (ini == '1' || ini == 'q' || ini == 'a' || ini == 'z') && med == 'j' && fin != 0 {
+		return false
+	}
 	// Bare initials alone without medial or final are only valid for retroflex/sibilants
 	// (ㄓㄔㄕㄖㄗㄘㄙ) and ㄧㄨㄩ when standing alone as syllables.
 	if ini != 0 && med == 0 && fin == 0 {
@@ -174,71 +178,148 @@ func isValidPhonology(ini, med, fin byte) bool {
 	return true
 }
 
-// parseSyllables attempts to partition a lowercased Daqian token (without spaces)
-// into legal Bopomofo syllables.
-// It returns nil if the entire token cannot be parsed cleanly.
+// hasDaqianCue reports whether a token contains strong Daqian typing markers
+// (tone digits, digit initials, or punctuation finals). Only tokens with such cues
+// enable permissive 1st-tone run-on and unordered-key parsing, preventing ordinary
+// English words like "model" or "good." from being shredded into fake syllables.
+func hasDaqianCue(s string) bool {
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ';', ',', '/':
+			return true
+		case '.':
+			if i < len(s)-1 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// parseSyllables partitions a lowercased Daqian token (without spaces)
+// into legal Bopomofo syllables using backtracking DP.
+// For tokens with Daqian cues it allows:
+//  1. 1st-tone syllables with no trailing space directly before the next syllable (e.g. "1;ji3")
+//  2. Out-of-order initial/medial/final keys within the same syllable (e.g. "uv84" == "vu84" ㄒㄧㄚˋ)
 func parseSyllables(s string) ([]Syllable, bool) {
 	if s == "" {
 		return nil, false
 	}
-	var out []Syllable
-	i := 0
-	for i < len(s) {
-		start := i
-		var ini, med, fin, tone byte
-		var hasEnd bool
+	permissive := hasDaqianCue(s)
+	n := len(s)
+	failed := make([]bool, n+1)
 
-		if isInitialKey(s[i]) {
-			ini = s[i]
-			i++
+	var dfs func(pos int) ([]Syllable, bool)
+	dfs = func(pos int) ([]Syllable, bool) {
+		if pos == n {
+			return nil, true
 		}
-		if i < len(s) && isMedialKey(s[i]) {
-			med = s[i]
-			i++
-		}
-		if i < len(s) && isFinalKey(s[i]) {
-			fin = s[i]
-			i++
-		}
-		if !isValidPhonology(ini, med, fin) {
+		if failed[pos] {
 			return nil, false
 		}
-		if i < len(s) && isToneKey(s[i]) && s[i] != ' ' {
-			tone = s[i]
-			hasEnd = true
-			i++
-		} else {
-			tone = ' '
+		maxBody := 3
+		if n-pos < maxBody {
+			maxBody = n - pos
 		}
+		for bodyLen := maxBody; bodyLen >= 1; bodyLen-- {
+			var ini, med, fin byte
+			valid := true
+			if permissive {
+				for k := pos; k < pos+bodyLen; k++ {
+					c := s[k]
+					if isInitialKey(c) && ini == 0 {
+						ini = c
+					} else if isMedialKey(c) && med == 0 {
+						med = c
+					} else if isFinalKey(c) && fin == 0 {
+						fin = c
+					} else {
+						valid = false
+						break
+					}
+				}
+			} else {
+				stage := 0
+				for k := pos; k < pos+bodyLen; k++ {
+					c := s[k]
+					if isInitialKey(c) && stage == 0 {
+						ini = c
+						stage = 1
+					} else if isMedialKey(c) && stage <= 1 {
+						med = c
+						stage = 2
+					} else if isFinalKey(c) && stage <= 2 {
+						fin = c
+						stage = 3
+					} else {
+						valid = false
+						break
+					}
+				}
+			}
+			if !valid || !isValidPhonology(ini, med, fin) {
+				continue
+			}
 
-		// Without an explicit tone marker, allow trailing syllable only at end of token
-		// (since real users type Space for 1st tone, which splits tokens).
-		// Exception: allow greedy continuation only when a clear explicit tone ended previous syllable.
-		if !hasEnd && i < len(s) {
-			return nil, false
-		}
+			var canon strings.Builder
+			var zh strings.Builder
+			if ini != 0 {
+				canon.WriteByte(ini)
+				zh.WriteString(initials[ini])
+			}
+			if med != 0 {
+				canon.WriteByte(med)
+				zh.WriteString(medials[med])
+			}
+			if fin != 0 {
+				canon.WriteByte(fin)
+				zh.WriteString(finals[fin])
+			}
 
-		var b strings.Builder
-		if ini != 0 {
-			b.WriteString(initials[ini])
+			next := pos + bodyLen
+			if next < n && s[next] != ' ' && isToneKey(s[next]) {
+				canonTone := canon.String() + string(s[next])
+				if rest, ok := dfs(next + 1); ok {
+					syl := Syllable{
+						Raw:    canonTone,
+						Zhuyin: zh.String() + tones[s[next]],
+						Tone:   s[next],
+						HasEnd: true,
+					}
+					return append([]Syllable{syl}, rest...), true
+				}
+			}
+
+			if next == n {
+				syl := Syllable{
+					Raw:    canon.String(),
+					Zhuyin: zh.String(),
+					Tone:   ' ',
+					HasEnd: false,
+				}
+				return []Syllable{syl}, true
+			}
+			if permissive {
+				if rest, ok := dfs(next); ok {
+					syl := Syllable{
+						Raw:    canon.String(),
+						Zhuyin: zh.String(),
+						Tone:   ' ',
+						HasEnd: false,
+					}
+					return append([]Syllable{syl}, rest...), true
+				}
+			}
 		}
-		if med != 0 {
-			b.WriteString(medials[med])
-		}
-		if fin != 0 {
-			b.WriteString(finals[fin])
-		}
-		if hasEnd {
-			b.WriteString(tones[tone])
-		}
-		out = append(out, Syllable{
-			Raw:    s[start:i],
-			Zhuyin: b.String(),
-			Tone:   tone,
-			HasEnd: hasEnd,
-		})
+		failed[pos] = true
+		return nil, false
 	}
-	return out, len(out) > 0
+
+	out, ok := dfs(0)
+	if !ok || len(out) == 0 {
+		return nil, false
+	}
+	return out, true
 }
 
 // shouldSkipToken checks if a token looks like code, path, URL, hash, or common word.
@@ -257,6 +338,10 @@ func shouldSkipToken(raw string) bool {
 	// Note: in Daqian, '/' is ㄥ, so something like "g/4" (ㄕㄥˋ) is valid, whereas
 	// "src/main" or "/tmp" has path characteristics.
 	if strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "./") || strings.HasPrefix(raw, "../") {
+		return true
+	}
+	// Skip CLI flags like "-la", "-m", "--hook".
+	if strings.HasPrefix(raw, "-") && len(raw) >= 2 {
 		return true
 	}
 	if strings.Count(raw, "/") >= 2 {

@@ -49,6 +49,7 @@ func TestDetectClassicPhrases(t *testing.T) {
 		{"dk3u3", "ㄎㄜˇ ㄧˇ"},
 		{"1; ji3", "ㄅㄤ ㄨㄛˇ"},
 		{"5j/ ji3", "ㄓㄨㄥ ㄨㄛˇ"},
+		{"1;ji3t86u uv84uw0 rup el mv/62k7wu0 fu4", "ㄅㄤ ㄨㄛˇ ㄔㄚˊ ㄧ ㄒㄧㄚˋ ㄊㄧㄢ ㄐㄧㄣ ㄍㄠ ㄒㄩㄥˊ ㄉㄜ˙ ㄊㄧㄢ ㄑㄧˋ"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.in, func(t *testing.T) {
