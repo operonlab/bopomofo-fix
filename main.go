@@ -121,6 +121,11 @@ func formatHint(text string, matches []Match, withPinyin bool) string {
 var version = "dev"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "init" {
+		runInit(os.Args[2:])
+		return
+	}
+
 	showVersion := flag.Bool("version", false, "Print version and exit")
 	hookMode := flag.Bool("hook", false, "Read Claude Code UserPromptSubmit JSON from stdin and emit additionalContext if matched")
 	jsonMode := flag.Bool("json", false, "Emit matches as JSON array")

@@ -70,13 +70,31 @@ echo "su3cl3 dk3u3" | bopomofo-fix --pinyin
 
 ## 接進 AI CLI 的 Hook
 
-各家 AI CLI 的 Hook 設定位置和 JSON 格式不同。這裡列出目前建議的接法：
+最簡單的方式是用 `init` 子命令自動偵測並選擇要設定的 CLI：
 
-| CLI / 工具 | 接法 | 狀態 |
-|---|---|---|
-| **Claude Code** | 在 `~/.claude/settings.json` 的 `hooks.UserPromptSubmit` 呼叫 `bopomofo-fix --hook` | ✅ 實測 |
-| **[hook-observatory](https://github.com/operonlab/hook-observatory)** | 已內建為 `bopomofo_fix` 模組，可在 `config.yaml` 熱拔插開關 | ✅ 實測 |
-| **其他支援 stdin/stdout JSON 的 CLI** | 在送出 prompt 前呼叫 `bopomofo-fix --json`，依該工具的格式附加上下文 | 🧪 自行轉接 |
+```sh
+bopomofo-fix init                     # 互動式多選（自動標出本機偵測到的 CLI）
+bopomofo-fix init --list              # 列出所有支援的 CLI 與偵測狀態
+bopomofo-fix init --cli claude        # 直接寫入指定 CLI（支援逗號分隔或 all）
+bopomofo-fix init --cli claude --pinyin  # 註冊時一併開啟拼音提示
+bopomofo-fix init --cli claude --dry-run # 預覽變更，不寫檔
+bopomofo-fix init --cli claude --uninstall # 只移除 bopomofo-fix 自己加的項目
+```
+
+各家 AI CLI 的支援層級：
+
+| CLI | 設定位置 | `init` 行為 | 狀態 |
+|---|---|---|---|
+| **Claude Code** (`claude` / `cc`) | `~/.claude/settings.json` | 自動合併 `hooks.UserPromptSubmit`（去重、保留原有 hook） | ✅ 實測 |
+| **Codex CLI** (`codex`) | `~/.codex/hooks.json` | 自動合併並提醒開啟 `features.hooks = true` 與 `/hooks` 信任 | 🧪 格式支援 |
+| **Qwen Code** (`qwen`) | `~/.qwen/settings.json` | 自動合併 `hooks.UserPromptSubmit` | 🧪 格式支援 |
+| **GitHub Copilot CLI** (`copilot`) | `~/.copilot/settings.json` | 自動合併 `hooks.UserPromptSubmit` | 🧪 格式支援 |
+| **Grok CLI** (`grok`) | `~/.grok/hooks/bopomofo-fix.json` | 建立獨立 hook 設定檔 | 🧪 格式支援 |
+| **Antigravity CLI** (`agy`) | `~/.gemini/antigravity-cli/hooks.json` | 印出設定指引（視版本是否支援 `UserPromptSubmit`） | 📋 指引 |
+| **OpenCode** (`opencode`) | `~/.config/opencode/plugins` | 印出 JS 外掛轉接指引 | 📋 指引 |
+| **Hermes Agent** (`hermes`) | `~/.hermes/config.yaml` | 印出 YAML 段落與 allowlist 指引 | 📋 指引 |
+| **Kimi Code** (`kimi`) | `~/.kimi-code/config.toml` | 印出 TOML 段落指引 | 📋 指引 |
+| **[hook-observatory](https://github.com/operonlab/hook-observatory)** | `config.yaml` | 已內建為 `bopomofo_fix` 模組，可熱拔插開關 | ✅ 實測 |
 
 ### Claude Code 設定範例
 
