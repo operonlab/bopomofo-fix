@@ -161,7 +161,7 @@ bopomofo-fix init --cli claude --uninstall # 只移除 bopomofo-fix 自己加的
 - 目前僅支援**大千（標準）**注音鍵盤配置。
 - 一聲沒打空白直接緊接下一個音節時，可能切分不出來。
 - 只輸出注音符號，不自行猜中文字；同音選字交給 AI 或人類依上下文判讀。
-- 語音辨識（ASR）的同音錯字與專有名詞修正，可搭配音素層級引擎 [phonofix](https://github.com/JonesHong/phonofix)。
+- 語音辨識（ASR）的同音錯字與專有名詞修正，可搭配音素層級引擎 [phonofix](https://github.com/operonlab/phonofix)。
 
 ## 開發
 
