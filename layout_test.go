@@ -112,3 +112,48 @@ func TestFormatHintInlineWindow(t *testing.T) {
 		t.Fatalf("unexpected matches: %+v", matches)
 	}
 }
+
+// A syllable typed entirely on digit keys (站 504, 半 104, 但 204) looks like a number.
+// It counts only right after a Daqian syllable with no tone key, where the space is that
+// syllable's 1st tone.
+func TestDetectDigitOnlySyllables(t *testing.T) {
+	cases := []struct{ in, orig, want string }{
+		{"我在 w961o3tk 504 開會", "w961o3tk 504", "ㄊㄞˊ ㄅㄟˇ ㄔㄜ ㄓㄢˋ"},
+		{"ji3 y94 w96 1o3 tk 504", "ji3 y94 w96 1o3 tk 504", "ㄨㄛˇ ㄗㄞˋ ㄊㄞˊ ㄅㄟˇ ㄔㄜ ㄓㄢˋ"},
+		{"w961o3tk 504g;4", "w961o3tk 504g;4", "ㄊㄞˊ ㄅㄟˇ ㄔㄜ ㄓㄢˋ ㄕㄤˋ"},
+		{"w961o3tk 504 ji3", "w961o3tk 504 ji3", "ㄊㄞˊ ㄅㄟˇ ㄔㄜ ㄓㄢˋ ㄨㄛˇ"},
+	}
+	for _, tc := range cases {
+		m := Detect(tc.in, 0.65)
+		if len(m) != 1 || m[0].Zhuyin != tc.want || m[0].Original != tc.orig {
+			t.Errorf("%q: got %+v, want %q", tc.in, m, tc.want)
+		}
+	}
+}
+
+func TestDigitsStayNumbers(t *testing.T) {
+	for _, tc := range []struct{ in, orig string }{
+		{"HTTP 504", ""},
+		{"error 504 gateway", ""},
+		{"room 504", ""},
+		{"504 104 204", ""},
+		{"go 504", ""},
+		{"model 504", ""},
+		{"rup 504", ""},          // letters only: no sign of Daqian typing
+		{"su3cl3 504", "su3cl3"}, // tone already typed, so the space is a real space
+		{"w961o3tk  504", "w961o3tk"},
+		{"w961o3tk，504", "w961o3tk"},
+		{"w961o3tk 2026", "w961o3tk"},
+		{"w961o3tk 404", "w961o3tk"},
+		{"w961o3tk 100", "w961o3tk"},
+		{"w961o3tk 10", "w961o3tk"}, // no tone key: too close to a plain number
+	} {
+		got := ""
+		if m := Detect(tc.in, 0.65); len(m) > 0 {
+			got = m[0].Original
+		}
+		if got != tc.orig {
+			t.Errorf("%q: matched %q, want %q", tc.in, got, tc.orig)
+		}
+	}
+}

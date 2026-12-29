@@ -68,6 +68,8 @@ var (
 	hexRE      = regexp.MustCompile(`^[0-9a-fA-F]{7,}$`)
 	versionRE  = regexp.MustCompile(`^v?\d+(\.\d+){1,3}(-[0-9A-Za-z.]+)?$`)
 	allDigitRE = regexp.MustCompile(`^\d+$`)
+	// One toned syllable typed entirely on digit keys: 504 ㄓㄢˋ, 104 ㄅㄢˋ, 94 ㄞˋ, 54 ㄓˋ.
+	digitSyllableRE = regexp.MustCompile(`^(?:[125]?[890]|5)[3467]$`)
 )
 
 // Small guard list of common English/dev tokens that might accidentally resemble
@@ -498,7 +500,21 @@ func Detect(text string, minConfidence float64) []Match {
 			continue
 		}
 		raw := text[start:end]
-		if shouldSkipToken(raw) {
+		if digitSyllableRE.MatchString(raw) {
+			// Usually a number. It is a syllable when it follows Daqian typing whose last
+			// syllable has no tone key: the space before it is then that syllable's 1st tone.
+			cue, next := false, start
+			for k := len(parsed) - 1; k >= 0 && text[parsed[k].end:next] == " "; k-- {
+				if k == len(parsed)-1 && parsed[k].syls[len(parsed[k].syls)-1].HasEnd {
+					break
+				}
+				cue = cue || hasDaqianCue(parsed[k].raw)
+				next = parsed[k].start
+			}
+			if !cue {
+				continue
+			}
+		} else if shouldSkipToken(raw) {
 			continue
 		}
 		syls, ok := parseSyllables(strings.ToLower(raw))
