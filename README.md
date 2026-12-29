@@ -119,6 +119,33 @@ Add to your Claude Code `settings.json`:
 | `--json` | `false` | Emit matches as a JSON array (`start`/`end` are UTF-8 byte offsets) |
 | `--min-conf` | `0.70` | Minimum confidence threshold (`0.0`–`1.0`) |
 
+## A/B Test Results (Real `claude -p` Smoke Runs)
+
+Isolated A/B comparisons run with `claude -p --no-session-persistence --tools "" --setting-sources ""` (no tool calls, no memory recall, raw input vs. raw input + `bopomofo-fix` inline hint):
+
+### Strong model (Claude default)
+
+| Intended text | Input | OFF (raw only) | ON (raw + inline hint) |
+|---|---|---|---|
+| 請問現在幾點 | `fu/3jp4 vu04y94 ru32u03` | Correct (3.9s) | Correct (3.9s) |
+| 我忘記切輸入法了 | `ji3 j;4ru4 fu,4 gj bj4z83xk7` | Correct (4.1s) | Correct (2.6s) |
+| 幫我查一下明天的行程表 | `1; ji3 t86 u vu84 au/6wu0 2k7 vu/6t/61ul3` | Correct (3.4s) | Correct (2.6s) |
+
+**Takeaway:** A strong model already decoded 3/3 common phrases without the hint; the hint mainly saved ~0.8–1.5s of keyboard-layout reasoning.
+
+### Smaller model (Claude Haiku)
+
+| Intended text | Input | OFF (raw only) | ON (raw + inline hint) |
+|---|---|---|---|
+| 請問現在幾點 | `fu/3jp4 vu04y94 ru32u03` | Correct (6.5s) | Correct (4.8s) |
+| 我忘記切輸入法了 | `ji3 j;4ru4 fu,4 gj bj4z83xk7` | Missed (4.2s) | Decoded (6.2s) |
+| 幫我查一下明天的行程表 | `1; ji3 t86 u vu84 au/6wu0 2k7 vu/6t/61ul3` | Missed (4.6s) | Correct (7.7s) |
+| 測試環境 | `hk4g4 cj06ru/4` | Missed (2.8s) | Correct (5.8s) |
+
+**Takeaway:** **4/4 with hint vs. 1/4 without.** On Haiku, the inline Zhuyin hint turned ignored/unparsed strings into accurate responses.
+
+> **Notes on methodology:** This is a small smoke A/B (3–4 phrases per model), not a large-scale benchmark. In the Haiku run, both ON and OFF replies mentioned being unable to execute an accompanying test script (residual context from the test runner environment); both groups shared the exact same condition. In sentence 3 (`1; ji3 t86 u vu84 au/6wu0 2k7 vu/6t/61ul3`), the hint captured the prefix up to `2k7` and truncated/missed the trailing `vu/6t/61ul3` segment, yet the model still reconstructed the full sentence correctly.
+
 ## Complementary Tool
 
 - `bopomofo-fix` recovers **keyboard-layout typing slips** (English keys typed
