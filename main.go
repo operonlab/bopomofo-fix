@@ -115,7 +115,7 @@ func formatHint(text string, matches []Match, withPinyin bool) string {
 		}
 		snippets = append(snippets, "「"+strings.TrimSpace(b.String())+"」")
 	}
-	return "偵測到疑似未切換注音輸入法：" + strings.Join(snippets, "；") + "（保留原文，僅供語意判讀）"
+	return "偵測到疑似未切換注音輸入法：" + strings.Join(snippets, "；") + "（保留原文；請直接依發音理解語意並回覆，不必請使用者重打）"
 }
 
 var version = "dev"

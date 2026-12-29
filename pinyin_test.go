@@ -52,7 +52,7 @@ func TestFormatHintWithPinyin(t *testing.T) {
 		t.Fatalf("expected match")
 	}
 	hint := formatHint(prompt, matches, true)
-	if !strings.Contains(hint, "疑為注音：ㄨㄛˇㄧㄠˋ / 拼音：wo3 yao4") {
+	if !strings.Contains(hint, "疑為注音：ㄨㄛˇ ㄧㄠˋ / 拼音：wo3 yao4") {
 		t.Fatalf("expected pinyin in hint, got: %q", hint)
 	}
 }

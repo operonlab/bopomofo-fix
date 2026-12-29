@@ -455,13 +455,13 @@ func Detect(text string, minConfidence float64) []Match {
 			}
 		}
 		if conf >= minConfidence && (hasTone || len(allSyls) >= 3) {
-			var zh strings.Builder
+			var zh []string
 			for _, syl := range allSyls {
-				zh.WriteString(syl.Zhuyin)
+				zh = append(zh, syl.Zhuyin)
 			}
 			matches = append(matches, Match{
 				Original:   orig,
-				Zhuyin:     zh.String(),
+				Zhuyin:     strings.Join(zh, " "),
 				Pinyin:     syllablesToPinyin(allSyls),
 				Syllables:  len(allSyls),
 				Confidence: conf,

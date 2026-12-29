@@ -10,11 +10,11 @@ func TestDetectPositiveCases(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"nihao", "su3cl3", "ㄋㄧˇㄏㄠˇ"},
-		{"ji3", "ji3ul3", "ㄨㄛˇㄧㄠˇ"}, // ㄨㄛˇ? wait ji3 = ㄨㄛˇ, ul3 = ㄧㄠˇ
-		{"mixed_sentence", "幫我跑一下 su3cl3 謝謝", "ㄋㄧˇㄏㄠˇ"},
-		{"with_first_tone_space", "5j/ w96j0", "ㄓㄨㄥㄊㄞˊㄨㄢ"},
-		{"punctuation_final", "ej3g/4", "ㄍㄨˇㄕㄥˋ"}, // ej3=ㄍㄨˇ? e=ㄍ, j=ㄨ, 3=ˇ -> ㄍㄨˇ; g/4=ㄕㄥˋ
+		{"nihao", "su3cl3", "ㄋㄧˇ ㄏㄠˇ"},
+		{"ji3", "ji3ul3", "ㄨㄛˇ ㄧㄠˇ"},
+		{"mixed_sentence", "幫我跑一下 su3cl3 謝謝", "ㄋㄧˇ ㄏㄠˇ"},
+		{"with_first_tone_space", "5j/ w96j0", "ㄓㄨㄥ ㄊㄞˊ ㄨㄢ"},
+		{"punctuation_final", "ej3g/4", "ㄍㄨˇ ㄕㄥˋ"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -42,13 +42,13 @@ func TestDetectClassicPhrases(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"su3cl3", "ㄋㄧˇㄏㄠˇ"},
-		{"ji3ul4", "ㄨㄛˇㄧㄠˋ"},
-		{"vu,4vu,4", "ㄒㄧㄝˋㄒㄧㄝˋ"},
-		{"w96j0", "ㄊㄞˊㄨㄢ"},
-		{"dk3u3", "ㄎㄜˇㄧˇ"},
-		{"1; ji3", "ㄅㄤㄨㄛˇ"},
-		{"5j/ ji3", "ㄓㄨㄥㄨㄛˇ"},
+		{"su3cl3", "ㄋㄧˇ ㄏㄠˇ"},
+		{"ji3ul4", "ㄨㄛˇ ㄧㄠˋ"},
+		{"vu,4vu,4", "ㄒㄧㄝˋ ㄒㄧㄝˋ"},
+		{"w96j0", "ㄊㄞˊ ㄨㄢ"},
+		{"dk3u3", "ㄎㄜˇ ㄧˇ"},
+		{"1; ji3", "ㄅㄤ ㄨㄛˇ"},
+		{"5j/ ji3", "ㄓㄨㄥ ㄨㄛˇ"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.in, func(t *testing.T) {
@@ -107,7 +107,7 @@ func TestFormatHintInlineWindow(t *testing.T) {
 	if hint == "" {
 		t.Fatalf("expected non-empty hint")
 	}
-	if len(matches) != 1 || matches[0].Zhuyin != "ㄋㄧˇㄏㄠˇ" {
+	if len(matches) != 1 || matches[0].Zhuyin != "ㄋㄧˇ ㄏㄠˇ" {
 		t.Fatalf("unexpected matches: %+v", matches)
 	}
 }
