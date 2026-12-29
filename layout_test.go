@@ -103,7 +103,7 @@ func TestFormatHintInlineWindow(t *testing.T) {
 	if len(matches) == 0 {
 		t.Fatalf("expected match for prompt")
 	}
-	hint := formatHint(prompt, matches)
+	hint := formatHint(prompt, matches, false)
 	if hint == "" {
 		t.Fatalf("expected non-empty hint")
 	}

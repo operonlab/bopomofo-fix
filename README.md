@@ -52,6 +52,10 @@ echo "su3cl3 dk3u3" | bopomofo-fix --json
 # Hook 模式（stdin 讀 JSON，命中才吐出 additionalContext）
 echo '{"prompt":"幫我修一下 ji3ul4 謝謝"}' | bopomofo-fix --hook
 # {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"偵測到疑似未切換注音輸入法：「幫我修一下 ji3ul4（疑為注音：ㄨㄛˇㄧㄠˋ） 謝謝」（保留原文，僅供語意判讀）"}}
+
+# 加上 --pinyin 一併輸出數字聲調漢語拼音（方便對接 phonofix 或英文為主的小模型）
+echo "su3cl3 dk3u3" | bopomofo-fix --pinyin
+# su3cl3 dk3u3 -> ㄋㄧˇㄏㄠˇㄎㄜˇㄧˇ [ni3 hao3 ke3 yi3] (conf=1.00, syl=4)
 ```
 
 沒有命中時，`--hook` 會以結束碼 `0` 靜默退出，不輸出任何雜訊。
@@ -60,6 +64,7 @@ echo '{"prompt":"幫我修一下 ji3ul4 謝謝"}' | bopomofo-fix --hook
 |---|---|---|
 | `--hook` | `false` | 讀取 `UserPromptSubmit` JSON，命中時輸出 `additionalContext` |
 | `--json` | `false` | 以 JSON 陣列輸出所有命中結果 |
+| `--pinyin` | `false` | 一併輸出數字聲調漢語拼音（如 `ni3 hao3`） |
 | `--min-conf` | `0.70` | 信心分數門檻（`0.0`–`1.0`） |
 | `--version` | `false` | 顯示版本號 |
 

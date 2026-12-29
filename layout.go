@@ -43,6 +43,7 @@ var (
 type Match struct {
 	Original   string  `json:"original"`
 	Zhuyin     string  `json:"zhuyin"`
+	Pinyin     string  `json:"pinyin,omitempty"`
 	Syllables  int     `json:"syllables"`
 	Confidence float64 `json:"confidence"`
 	Start      int     `json:"start"`
@@ -461,6 +462,7 @@ func Detect(text string, minConfidence float64) []Match {
 			matches = append(matches, Match{
 				Original:   orig,
 				Zhuyin:     zh.String(),
+				Pinyin:     syllablesToPinyin(allSyls),
 				Syllables:  len(allSyls),
 				Confidence: conf,
 				Start:      start,

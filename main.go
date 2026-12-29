@@ -41,7 +41,7 @@ func decodeLastRune(s string) (rune, int) {
 	return last, lastSize
 }
 
-func formatHint(text string, matches []Match) string {
+func formatHint(text string, matches []Match, withPinyin bool) string {
 	if len(matches) == 0 {
 		return ""
 	}
@@ -102,6 +102,10 @@ func formatHint(text string, matches []Match) string {
 			b.WriteString(text[cursor:m.End])
 			b.WriteString("（疑為注音：")
 			b.WriteString(m.Zhuyin)
+			if withPinyin && m.Pinyin != "" {
+				b.WriteString(" / 拼音：")
+				b.WriteString(m.Pinyin)
+			}
 			b.WriteString("）")
 			cursor = m.End
 		}
@@ -120,6 +124,7 @@ func main() {
 	showVersion := flag.Bool("version", false, "Print version and exit")
 	hookMode := flag.Bool("hook", false, "Read Claude Code UserPromptSubmit JSON from stdin and emit additionalContext if matched")
 	jsonMode := flag.Bool("json", false, "Emit matches as JSON array")
+	withPinyin := flag.Bool("pinyin", false, "Also emit numbered Hanyu Pinyin alongside Zhuyin")
 	minConf := flag.Float64("min-conf", 0.70, "Minimum confidence threshold (0.0 - 1.0)")
 	flag.Parse()
 
@@ -147,7 +152,7 @@ func main() {
 		out := hookOutput{
 			HookSpecificOutput: hookSpecific{
 				HookEventName:     "UserPromptSubmit",
-				AdditionalContext: formatHint(in.Prompt, matches),
+				AdditionalContext: formatHint(in.Prompt, matches, *withPinyin),
 			},
 		}
 		enc := json.NewEncoder(os.Stdout)
@@ -166,6 +171,11 @@ func main() {
 		if matches == nil {
 			matches = []Match{}
 		}
+		if !*withPinyin {
+			for i := range matches {
+				matches[i].Pinyin = ""
+			}
+		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
 		_ = enc.Encode(matches)
@@ -176,6 +186,10 @@ func main() {
 		return
 	}
 	for _, m := range matches {
-		fmt.Printf("%s -> %s (conf=%.2f, syl=%d)\n", m.Original, m.Zhuyin, m.Confidence, m.Syllables)
+		if *withPinyin && m.Pinyin != "" {
+			fmt.Printf("%s -> %s [%s] (conf=%.2f, syl=%d)\n", m.Original, m.Zhuyin, m.Pinyin, m.Confidence, m.Syllables)
+		} else {
+			fmt.Printf("%s -> %s (conf=%.2f, syl=%d)\n", m.Original, m.Zhuyin, m.Confidence, m.Syllables)
+		}
 	}
 }
